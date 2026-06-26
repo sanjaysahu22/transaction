@@ -1,6 +1,3 @@
-# 🪙 Distributed Ledger Sandbox (Fullstack Sandbox)
-
-This workspace contains a distributed transaction ledger sandbox built with a **Python/Django backend** and a **Next.js/React frontend**, integrated with a **Neon PostgreSQL** database and **Upstash Redis** cache.
 # 🪙 Distributed Ledger Service (Backend API)
 
 This repository contains the backend implementation for the Ledger Service, built in Python using **Django** and **Django REST Framework (DRF)**. It communicates with a **Neon PostgreSQL** database and an **Upstash Redis** cache to deliver atomic transaction processing, idempotency, sliding-window rate-limiting, and multi-factor ranking.
