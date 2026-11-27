@@ -1,24 +1,33 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: ledger
-      POSTGRES_USER: ledger
-      POSTGRES_PASSWORD: ledgerpass
+      POSTGRES_DB: ${POSTGRES_DB:-ledger}
+      POSTGRES_USER: ${POSTGRES_USER:-ledger}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ledgerpass}
     ports:
-      - "5432:5432"
+      # Localhost only. The API reaches Postgres over the Docker network.
+      - "127.0.0.1:5432:5432"
     volumes:
       - ledger_pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
       timeout: 3s
       retries: 20
+      start_period: 5s
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      # Localhost only. The API reaches Redis over the Docker network.
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ledger_redisdata:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -26,18 +35,22 @@ services:
       retries: 20
 
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
     environment:
       PORT: "8080"
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_NAME: ledger
-      DB_USER: ledger
-      DB_PASSWORD: ledgerpass
+      DB_NAME: ${POSTGRES_DB:-ledger}
+      DB_USER: ${POSTGRES_USER:-ledger}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-ledgerpass}
       DB_SSLMODE: disable
       REDIS_URL: redis://redis:6379/0
     ports:
-      - "8080:8080"
+      # Localhost only; put nginx or an SSH tunnel in front.
+      - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -46,3 +59,4 @@ services:
 
 volumes:
   ledger_pgdata:
+  ledger_redisdata:

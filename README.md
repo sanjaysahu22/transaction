@@ -16,13 +16,21 @@ database work unchanged.
 
 ## ⚡ Quick start
 
-### Go + local PostgreSQL/Redis
+### Docker — everything included (recommended)
+
+PostgreSQL and Redis run as containers. No RDS, ElastiCache, Neon or Upstash
+needed.
 
 ```bash
 cd backend
-cp .env.example .env       # set DATABASE_URL and REDIS_URL
-go run ./cmd/server        # listens on :8080, creates missing tables
+docker compose up -d --build
 ```
+
+This starts:
+
+- `api` — the Go backend on `127.0.0.1:8080`
+- `postgres` — PostgreSQL 16 with the `ledger_pgdata` volume
+- `redis` — Redis 7 with the `ledger_redisdata` volume
 
 Health check:
 
@@ -30,11 +38,14 @@ Health check:
 curl http://127.0.0.1:8080/health
 ```
 
-### Docker (API + PostgreSQL + Redis)
+### Go binary + local PostgreSQL/Redis
+
+Use this only if you already have PostgreSQL and Redis running on the host:
 
 ```bash
 cd backend
-docker compose up --build
+cp .env.example .env       # set DATABASE_URL and REDIS_URL
+go run ./cmd/server        # listens on :8080, creates missing tables
 ```
 
 ### Frontend
@@ -382,6 +393,7 @@ transaction/
 │   │   ├── httpapi/                 # router, handlers, validation, middleware
 │   │   ├── cache/                   # in-process TTL cache
 │   │   └── ratelimit/               # Redis sliding window + local fallback
+│   ├── deploy/                      # EC2 Docker/systemd installers, nginx, runbook
 │   ├── Dockerfile
 │   ├── docker-compose.yml           # api + postgres + redis
 │   ├── Makefile
@@ -398,6 +410,33 @@ transaction/
 ---
 
 ## 🚢 Deployment
+
+### AWS EC2 — Docker stack (API + PostgreSQL + Redis)
+
+The recommended EC2 deployment runs everything in containers on one instance:
+
+```bash
+# on the EC2 instance
+git clone <your-repo-url> transaction && cd transaction
+sudo DOMAIN=api.example.com bash backend/deploy/setup-ec2-docker.sh
+
+curl http://127.0.0.1:8080/health
+sudo certbot --nginx -d api.example.com
+```
+
+The installer generates a random PostgreSQL password, starts the three
+containers with persistent volumes, and configures nginx + UFW. No external
+database, Redis, or `.env` editing is required.
+
+The full runbook is in [`backend/deploy/README.md`](backend/deploy/README.md):
+security groups (only 22/80/443), HTTPS, backups with `pg_dump`, updates,
+database access, password rotation, and troubleshooting. Do not expose `8080`,
+`5432` or `6379` publicly.
+
+### AWS EC2 — systemd binary (no Docker)
+
+The systemd path remains available via `backend/deploy/setup-ec2.sh`, but it
+expects PostgreSQL and Redis to be reachable separately.
 
 ### Build a static binary
 

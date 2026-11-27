@@ -1,0 +1,34 @@
+[Unit]
+Description=Ledger API (Go)
+Documentation=https://github.com/your-org/transaction
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ledger
+Group=ledger
+WorkingDirectory=/opt/ledger
+EnvironmentFile=/etc/ledger/ledger.env
+ExecStart=/opt/ledger/ledger
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+
+# Connection-heavy service
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

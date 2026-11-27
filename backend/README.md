@@ -16,6 +16,7 @@ backend/
 │   ├── httpapi/          # router, handlers, validation, middleware
 │   ├── cache/            # in-process TTL cache for summary/ranking pages
 │   └── ratelimit/        # Redis sliding window + local fallback
+├── deploy/               # AWS EC2: systemd unit, nginx config, installer
 ├── Dockerfile
 ├── docker-compose.yml
 └── Makefile
@@ -23,14 +24,23 @@ backend/
 
 ## Quick start
 
-### With Docker (Postgres + Redis + API)
+### With Docker — self-contained (recommended)
+
+PostgreSQL and Redis run as containers with persistent Docker volumes; no
+external database or Redis service is required.
 
 ```bash
 cd backend
-docker compose up --build
+docker compose up -d --build
+
+curl http://127.0.0.1:8080/health
+docker compose logs -f api
 ```
 
-### Locally (Postgres and Redis already running)
+The stack exposes the API only on `127.0.0.1:8080`. Put nginx in front for
+public access, or use `deploy/setup-ec2-docker.sh` on EC2.
+
+### Locally (Postgres and Redis already running on the host)
 
 ```bash
 cd backend
@@ -164,3 +174,26 @@ See [`.env.example`](.env.example). Important variables:
 | `MAX_TRANSACTION_AMOUNT` | `1000000000` | in subunits |
 | `RATE_LIMIT_*` / `RATE_WINDOW_SECONDS` | 30/60/120, 60s | abuse protection |
 | `RANKING_PAGE_SIZE` | `50` | hard page cap |
+
+## Deploying on AWS EC2 (Docker)
+
+The [`deploy/`](deploy/README.md) directory contains a Docker-first EC2
+installer. PostgreSQL and Redis run as containers on the instance — no RDS,
+ElastiCache, Neon or Upstash required.
+
+```bash
+git clone <repo-url> transaction && cd transaction
+sudo DOMAIN=api.example.com bash backend/deploy/setup-ec2-docker.sh
+
+curl http://127.0.0.1:8080/health
+sudo certbot --nginx -d api.example.com
+```
+
+The installer generates a random database password in `backend/.env`, starts
+the three containers, and configures nginx + UFW. See
+[`deploy/README.md`](deploy/README.md) for the full runbook: security groups,
+HTTPS, `pg_dump` backups, updates, database access, password rotation and
+troubleshooting.
+
+A systemd/no-Docker path (`deploy/setup-ec2.sh`) is also included for hosts
+that already provide PostgreSQL and Redis.
