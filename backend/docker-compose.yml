@@ -23,9 +23,8 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      # Localhost only. The API reaches Redis over the Docker network.
-      - "127.0.0.1:6379:6379"
+    # No host port: the API reaches Redis at redis:6379 over the Docker
+    # network. Use `docker compose exec redis redis-cli` for debugging.
     volumes:
       - ledger_redisdata:/data
     healthcheck:
